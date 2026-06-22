@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Misión Múltiplo: rumbo al planeta META</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#0B1026;
+    --bg-panel:#161B33;
+    --bg-panel-2:#1E2444;
+    --line:#2D3460;
+    --fuel:#FFB454;
+    --fuel-dim:#7A5A2C;
+    --ok:#5EE6C9;
+    --ok-dim:#1F4B43;
+    --err:#FF6B6B;
+    --err-dim:#4B2530;
+    --text:#E8EAF6;
+    --text-dim:#A6ACD6;
+    --planet-1:#7C8CFF;
+    --planet-2:#FF9A7C;
+    --planet-3:#5EE6C9;
+    --planet-4:#FFD66B;
+    --planet-5:#C792EA;
+    --planet-6:#7CE3FF;
+    --display: 'Baloo 2', sans-serif;
+    --body: 'Atkinson Hyperlegible', sans-serif;
+    --mono: 'Space Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:radial-gradient(ellipse at 20% -10%, #1A2150 0%, var(--bg-deep) 55%);
+    color:var(--text);
+    font-family:var(--body);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  /* estrellas de fondo */
+  .stars{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, #fff 100%, transparent),
+      radial-gradient(1px 1px at 80% 10%, #fff 100%, transparent),
+      radial-gradient(2px 2px at 60% 60%, #fff 100%, transparent),
+      radial-gradient(1px 1px at 30% 80%, #fff 100%, transparent),
+      radial-gradient(1px 1px at 90% 70%, #fff 100%, transparent),
+      radial-gradient(2px 2px at 45% 35%, #fff 100%, transparent),
+      radial-gradient(1px 1px at 15% 55%, #fff 100%, transparent),
+      radial-gradient(1px 1px at 70% 90%, #fff 100%, transparent);
+    background-size: 100% 100%;
+    opacity:.5;
+  }
+  .app{position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:18px 24px 60px;}
+
+  /* ---------- BARRA DE RUTA / PROGRESO ---------- */
+  .route{
+    display:flex; align-items:center; gap:4px; justify-content:space-between;
+    background:var(--bg-panel); border:1px solid var(--line); border-radius:18px;
+    padding:14px 18px; margin-bottom:22px; overflow-x:auto;
+  }
+  .route-node{
+    display:flex; flex-direction:column; align-items:center; gap:4px; min-width:54px;
+    opacity:.45; transition:opacity .3s;
+  }
+  .route-node.active{opacity:1;}
+  .route-node.done{opacity:.85;}
+  .route-dot{
+    width:30px; height:30px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; border:2px solid var(--line); background:var(--bg-panel-2);
+  }
+  .route-node.active .route-dot{border-color:var(--fuel); box-shadow:0 0 0 4px rgba(255,180,84,.15);}
+  .route-node.done .route-dot{border-color:var(--ok); background:var(--ok-dim);}
+  .route-label{font-size:10px; color:var(--text-dim); text-align:center; line-height:1.1;}
+  .route-line{flex:1; height:2px; background:var(--line); min-width:10px;}
+  .route-line.done{background:var(--ok);}
+
+  /* ---------- PANTALLAS (wizard) ---------- */
+  .screen{display:none; animation:fadein .45s ease;}
+  .screen.active{display:block;}
+  @keyframes fadein{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
+
+  .panel{
+    background:linear-gradient(180deg, var(--bg-panel) 0%, var(--bg-panel-2) 100%);
+    border:1px solid var(--line);
+    border-radius:22px;
+    padding:32px 36px;
+    margin-bottom:20px;
+    box-shadow:0 20px 60px -20px rgba(0,0,0,.6);
+  }
+  .eyebrow{
+    font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--fuel); margin:0 0 6px;
+  }
+  h1{font-family:var(--display); font-size:clamp(26px,4vw,40px); margin:0 0 8px; line-height:1.1;}
+  h2{font-family:var(--display); font-size:clamp(22px,3vw,30px); margin:0 0 10px;}
+  h3{font-family:var(--display); font-size:20px; margin:18px 0 8px; color:var(--fuel);}
+  p{line-height:1.55; font-size:17px; color:var(--text);}
+  .lead{color:var(--text-dim); font-size:18px;}
+  strong{color:var(--fuel);}
+  .ok-text{color:var(--ok); font-weight:700;}
+
+  /* visor de nave: marco recurrente para animaciones de descubrimiento */
+  .viewport{
+    background:radial-gradient(circle at 50% 30%, #232a55 0%, #0B1026 75%);
+    border:3px solid var(--line);
+    border-radius:50%;
+    aspect-ratio:1/1;
+    max-width:460px;
+    margin:18px auto;
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    overflow:hidden;
+    box-shadow: inset 0 0 60px rgba(0,0,0,.5), 0 0 0 8px var(--bg-deep), 0 0 0 11px var(--line);
+  }
+  .viewport-wide{
+    border-radius:24px; aspect-ratio:16/8; max-width:100%;
+  }
+
+  /* botones */
+  .btn{
+    font-family:var(--body); font-weight:700; font-size:16px;
+    border:none; border-radius:14px; padding:13px 26px; cursor:pointer;
+    transition:transform .15s, box-shadow .15s; color:var(--bg-deep);
+    background:var(--fuel);
+    box-shadow:0 6px 0 var(--fuel-dim);
+  }
+  .btn:hover{transform:translateY(-2px);}
+  .btn:active{transform:translateY(2px); box-shadow:0 2px 0 var(--fuel-dim);}
+  .btn:disabled{opacity:.35; cursor:not-allowed; transform:none; box-shadow:0 6px 0 var(--fuel-dim);}
+  .btn-ghost{
+    background:transparent; color:var(--text); border:2px solid var(--line);
+    box-shadow:none;
+  }
+  .btn-ghost:hover{border-color:var(--text-dim); transform:none;}
+  .btn-ok{background:var(--ok); box-shadow:0 6px 0 #2a7a6c;}
+  .nav-row{display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:12px; flex-wrap:wrap;}
+
+  /* grilla de numeros (para saltos / multiplos) */
+  .gridnum{
+    display:grid; grid-template-columns:repeat(10,1fr); gap:6px; margin:20px 0;
+  }
+  .cell{
+    aspect-ratio:1/1; display:flex; align-items:center; justify-content:center;
+    background:var(--bg-panel-2); border:2px solid var(--line); border-radius:10px;
+    font-family:var(--mono); font-weight:700; font-size:clamp(12px,1.6vw,16px);
+    cursor:pointer; user-select:none; transition:all .15s; color:var(--text);
+  }
+  .cell:hover{border-color:var(--fuel);}
+  .cell.picked{background:var(--fuel); color:var(--bg-deep); border-color:var(--fuel);}
+  .cell.correct{background:var(--ok-dim); border-color:var(--ok); color:var(--ok);}
+  .cell.wrong{background:var(--err-dim); border-color:var(--err); color:var(--err); animation:shake .3s;}
+  .cell.locked{cursor:default;}
+  @keyframes shake{0%,100%{transform:translateX(0);} 25%{transform:translateX(-4px);} 75%{transform:translateX(4px);}}
+
+  /* feedback */
+  .feedback{
+    margin-top:14px; padding:14px 16px; border-radius:12px; font-weight:700; display:none;
+  }
+  .feedback.show{display:block; animation:fadein .3s;}
+  .feedback.good{background:var(--ok-dim); color:var(--ok); border:1px solid var(--ok);}
+  .feedback.bad{background:var(--err-dim); color:var(--err); border:1px solid var(--err);}
+
+  /* opciones tipo quiz */
+  .options{display:flex; flex-direction:column; gap:10px; margin:18px 0;}
+  .option{
+    text-align:left; background:var(--bg-panel-2); border:2px solid var(--line); border-radius:12px;
+    padding:14px 18px; font-size:16px; color:var(--text); cursor:pointer; font-family:var(--body);
+    transition:all .15s;
+  }
+  .option:hover{border-color:var(--fuel);}
+  .option.correct{border-color:var(--ok); background:var(--ok-dim); color:var(--ok);}
+  .option.wrong{border-color:var(--err); background:var(--err-dim); color:var(--err);}
+  .option.disabled{cursor:default;}
+
+  /* peaje / checkpoint */
+  .toll{
+    border:2px dashed var(--fuel); border-radius:18px; padding:24px; margin-top:10px;
+    background:rgba(255,180,84,.04);
+  }
+  .toll .eyebrow{color:var(--fuel);}
+
+  /* tabla comparativa */
+  table.compare{width:100%; border-collapse:collapse; margin:16px 0;}
+  table.compare th, table.compare td{
+    border:1px solid var(--line); padding:12px; text-align:left; font-size:15px;
+  }
+  table.compare th{background:var(--bg-panel-2); font-family:var(--display); color:var(--fuel);}
+  table.compare input[type="text"]{
+    width:100%; background:var(--bg-deep); border:1px solid var(--line); border-radius:8px;
+    color:var(--text); padding:8px 10px; font-family:var(--body); font-size:15px;
+  }
+
+  /* badges de estado para autocheck */
+  .check-row{display:flex; align-items:center; gap:10px; margin-top:10px;}
+  .badge{
+    font-size:12px; font-weight:700; padding:4px 10px; border-radius:20px; display:none;
+  }
+  .badge.show{display:inline-block;}
+  .badge.good{background:var(--ok-dim); color:var(--ok);}
+  .badge.bad{background:var(--err-dim); color:var(--err);}
+
+  /* sopa de letras */
+  .wordsearch{display:grid; gap:3px; margin:18px auto; max-width:480px;}
+  .ws-cell{
+    aspect-ratio:1/1; display:flex; align-items:center; justify-content:center;
+    background:var(--bg-panel-2); border:1px solid var(--line); border-radius:6px;
+    font-family:var(--mono); font-weight:700; font-size:clamp(12px,2vw,16px);
+    cursor:pointer; user-select:none; color:var(--text-dim);
+  }
+  .ws-cell.sel{background:var(--fuel); color:var(--bg-deep);}
+  .ws-cell.found{background:var(--ok-dim); color:var(--ok); border-color:var(--ok);}
+
+  /* nonograma */
+  .nono-wrap{display:flex; justify-content:center; margin:18px 0;}
+  .nono-grid{display:grid; gap:2px; background:var(--line); padding:2px; border-radius:8px;}
+  .nono-cell{width:34px; height:34px; background:var(--bg-panel-2); cursor:pointer;}
+  .nono-cell.on{background:var(--fuel);}
+  .nono-clue{
+    display:flex; align-items:center; justify-content:center; font-family:var(--mono);
+    font-size:13px; color:var(--text-dim); background:var(--bg-deep);
+  }
+
+  .pill{
+    display:inline-block; padding:4px 12px; border-radius:20px; background:var(--bg-panel-2);
+    border:1px solid var(--line); font-family:var(--mono); font-size:13px; color:var(--text-dim);
+    margin:2px 4px 2px 0;
+  }
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:24px;}
+  @media (max-width:760px){.grid-2{grid-template-columns:1fr;} .gridnum{grid-template-columns:repeat(5,1fr);}}
+
+  .scorebox{
+    display:flex; gap:18px; flex-wrap:wrap; margin:14px 0;
+  }
+  .scorecard{
+    background:var(--bg-panel-2); border:1px solid var(--line); border-radius:14px;
+    padding:14px 20px; flex:1; min-width:140px; text-align:center;
+  }
+  .scorecard .num{font-family:var(--display); font-size:30px; color:var(--fuel);}
+  .scorecard .lab{font-size:12px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.08em;}
+
+  .definition-box{
+    background:var(--bg-panel-2); border-left:4px solid var(--fuel); border-radius:0 12px 12px 0;
+    padding:18px 22px; margin:16px 0;
+  }
+  .definition-box.locked{filter:blur(6px); user-select:none;}
+  .definition-box .term{font-family:var(--display); color:var(--fuel); font-size:20px; display:block; margin-bottom:6px;}
+
+  input[type="text"].fillblank, input[type="number"].fillblank{
+    background:var(--bg-deep); border:1px solid var(--line); border-radius:8px;
+    color:var(--text); padding:6px 10px; font-family:var(--body); font-size:16px; width:90px;
+    text-align:center;
+  }
+  input[type="text"].fillblank:focus, input[type="number"].fillblank:focus{outline:2px solid var(--fuel);}
+
+  .hint-btn{
+    background:none; border:1px solid var(--line); color:var(--text-dim); border-radius:20px;
+    padding:6px 14px; font-size:13px; cursor:pointer; font-family:var(--body);
+  }
+  .hint-btn:hover{border-color:var(--fuel); color:var(--fuel);}
+  .hint-box{display:none; margin-top:10px; padding:10px 14px; background:var(--bg-deep); border-radius:10px; font-size:14px; color:var(--text-dim);}
+  .hint-box.show{display:block;}
+
+  :focus-visible{outline:3px solid var(--fuel); outline-offset:2px;}
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.01ms !important; transition-duration:.01ms !important;}
+  }
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<div class="app">
+
+  <!-- ===================== BARRA DE RUTA ===================== -->
+  <nav class="route" id="routeBar" aria-label="Progreso de la misión"></nav>
+
+  <!-- ===================== PANTALLAS ===================== -->
+  <div id="screens"></div>
+
+</div>
+
+<script>
+/* ============================================================
+   ESTRUCTURA GENERAL: cada "screen" es un objeto con id, label
+   (para la barra de ruta) y un planeta/icono. El contenido real
+   se inyecta como HTML en buildScreens().
+   ============================================================ */
+const ROUTE = [
+  {id:'s0',  label:'Briefing',        icon:'🛰️'},
+  {id:'s1',  label:'Tablas',          icon:'🪐'},
+  {id:'s2',  label:'Múltiplos',       icon:'🌑'},
+  {id:'s3',  label:'Divisores',       icon:'🌕'},
+  {id:'s4',  label:'Peaje 1',         icon:'⛽'},
+  {id:'s5',  label:'Par/Impar',       icon:'🌗'},
+  {id:'s6',  label:'Primo/Compuesto', icon:'🌟'},
+  {id:'s7',  label:'Peaje 2',         icon:'⛽'},
+  {id:'s8',  label:'Divisibilidad',   icon:'🔭'},
+  {id:'s9',  label:'Juegos',          icon:'🎮'},
+  {id:'s10', label:'Teoría',          icon:'📡'},
+  {id:'s11', label:'Eval. final',     icon:'🏁'},
+];
+
+let current = 0;
+
+function renderRoute(){
+  const bar = document.getElementById('routeBar');
+  bar.innerHTML = '';
+  ROUTE.forEach((s,i)=>{
+    const node = document.createElement('div');
+    node.className = 'route-node' + (i===current?' active':'') + (i<current?' done':'');
+    node.innerHTML = `<div class="route-dot">${i<current?'✓':s.icon}</div><div class="route-label">${s.label}</div>`;
+    bar.appendChild(node);
+    if(i < ROUTE.length-1){
+      const line = document.createElement('div');
+      line.className = 'route-line' + (i<current?' done':'');
+      bar.appendChild(line);
+    }
+  });
+}
+
+function goTo(index){
+  if(index<0 || index>=ROUTE.length) return;
+  document.querySelectorAll('.screen').forEach(el=>el.classList.remove('active'));
+  current = index;
+  const target = document.getElementById(ROUTE[index].id);
+  if(target) target.classList.add('active');
+  renderRoute();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function next(){ goTo(current+1); }
+function prev(){ goTo(current-1); }
+
+function navRow(prevLabel, nextLabel, nextId, opts={}){
+  const disabledAttr = opts.disabled ? `id="${nextId}" disabled` : `id="${nextId}"`;
+  return `<div class="nav-row">
+    <button class="btn btn-ghost" onclick="prev()">${prevLabel}</button>
+    <button class="btn" ${disabledAttr} onclick="next()">${nextLabel}</button>
+  </div>`;
+}
+
+/* ============================================================
+   PANTALLA 0 — BRIEFING DE MISIÓN
+   ============================================================ */
+function screen_s0(){
+  return `
+  <section class="screen" id="s0">
+    <div class="panel">
+      <p class="eyebrow">Misión espacial · Tripulación de 1° año</p>
+      <h1>🚀 Rumbo al planeta META</h1>
+      <p class="lead">Nuestra nave necesita <strong>combustible numérico</strong> para llegar a destino. En el camino vamos a descubrir cuatro secretos del universo de los números: qué es un <strong>múltiplo</strong>, qué es un <strong>divisor</strong>, qué números son <strong>pares e impares</strong>, y cuáles son <strong>primos y compuestos</strong>.</p>
+      <div class="viewport">
+        <div style="font-size:90px;">🛰️</div>
+      </div>
+      <p>No vamos a empezar con definiciones de libro. Vamos a <strong>descubrir las reglas jugando</strong>, comprobar nosotros mismos si lo que pensamos es correcto, y al final del viaje vamos a poder escribir las definiciones <em>con nuestras propias palabras</em> — antes de leer las oficiales.</p>
+      <div class="toll">
+        <p class="eyebrow">Reglas de la tripulación</p>
+        <p style="margin:0;">1) Discutan en grupo antes de responder. 2) Nadie avanza un panel hasta que toda la nave esté de acuerdo. 3) Equivocarse acá no cuesta combustible: cada error nos da una pista.</p>
+      </div>
+      <div class="nav-row">
+        <span></span>
+        <button class="btn" onclick="next()">Iniciar motores ▸</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+/* ============================================================
+   PANTALLA 1 — ACTIVACIÓN: LAS TABLAS COMO "SALTOS DE LA NAVE"
+   Objetivo: recuperar el contenido previo (tablas de multiplicar)
+   con una representación visual de salto en una recta numérica,
+   no de memoria pura.
+   ============================================================ */
+function screen_s1(){
+  return `
+  <section class="screen" id="s1">
+    <div class="panel">
+      <p class="eyebrow">Estación 1 · Activación de motores</p>
+      <h2>🪐 Los saltos de la nave</h2>
+      <p>Para despegar, la nave da <strong>saltos siempre del mismo tamaño</strong>. Si el salto es de tamaño 3, la nave visita las casillas 3, 6, 9, 12... Eso es ni más ni menos que <strong>la tabla del 3</strong>.</p>
+      <p>Elegí un tamaño de salto y mirá el visor:</p>
+      <div style="display:flex; gap:10px; justify-content:center; margin:14px 0; flex-wrap:wrap;">
+        ${[2,3,4,5,6,7].map(n=>`<button class="btn btn-ghost jump-btn" data-jump="${n}" onclick="setJump(${n})">Salto de ${n}</button>`).join('')}
+      </div>
+      <div class="viewport viewport-wide">
+        <div id="jumpGrid" class="gridnum" style="width:100%; padding:18px;"></div>
+      </div>
+      <p style="text-align:center; color:var(--text-dim);" id="jumpCaption">Elegí un salto para encender el visor ✨</p>
+      <h3>Completá en tu nave (grupo)</h3>
+      <p>Si el salto es de tamaño <strong>4</strong>, escribí los primeros 6 lugares donde cae la nave:</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:center; margin:14px 0;">
+        ${[1,2,3,4,5,6].map(i=>`<input type="number" class="fillblank" id="tab4_${i}" aria-label="lugar ${i}">`).join('')}
+        <button class="btn btn-ok" onclick="checkTabla4()">Comprobar</button>
+      </div>
+      <div class="feedback" id="fb_tabla4"></div>
+      ${navRow('◂ Volver', 'Siguiente estación ▸', 'next_s1', {disabled:true})}
+    </div>
+  </section>`;
+}
+
+function setJump(n){
+  document.querySelectorAll('.jump-btn').forEach(b=>b.classList.remove('btn'));
+  document.querySelectorAll('.jump-btn').forEach(b=>b.classList.add('btn-ghost'));
+  const grid = document.getElementById('jumpGrid');
+  grid.innerHTML = '';
+  for(let i=1;i<=40;i++){
+    const isJump = i % n === 0;
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (isJump?' correct':'');
+    cell.textContent = i;
+    grid.appendChild(cell);
+  }
+  document.getElementById('jumpCaption').textContent =
+    `La nave con salto de ${n} cae en: ` + Array.from({length:8},(_,k)=>n*(k+1)).join(', ') + ' ...';
+  maybeUnlock('next_s1');
+}
+
+function checkTabla4(){
+  const expected = [4,8,12,16,20,24];
+  let allOk = true;
+  expected.forEach((val,idx)=>{
+    const el = document.getElementById('tab4_'+(idx+1));
+    const ok = parseInt(el.value,10) === val;
+    el.style.borderColor = el.value==='' ? 'var(--line)' : (ok? 'var(--ok)':'var(--err)');
+    if(!ok) allOk = false;
+  });
+  const fb = document.getElementById('fb_tabla4');
+  fb.classList.add('show');
+  if(allOk){
+    fb.className = 'feedback show good';
+    fb.textContent = '¡Motores encendidos! Los saltos de tamaño 4 caen en 4, 8, 12, 16, 20, 24.';
+    maybeUnlock('next_s1');
+  } else {
+    fb.className = 'feedback show bad';
+    fb.textContent = 'Revisen: cada casilla siguiente es la anterior + 4. Ajusten los números marcados en rojo.';
+  }
+}
+
+function maybeUnlock(btnId){
+  const btn = document.getElementById(btnId);
+  if(btn) btn.disabled = false;
+}
+
+/* ============================================================
+   PANTALLA 2 — DESCUBRIMIENTO DE MÚLTIPLO
+   Actividad: clic en las casillas donde "cae" la nave con un
+   salto fijo. Recién al final aparece la palabra "múltiplo".
+   ============================================================ */
+let mult_target = 5;
+let mult_selected = new Set();
+function screen_s2(){
+  return `
+  <section class="screen" id="s2">
+    <div class="panel">
+      <p class="eyebrow">Estación 2 · Descubrimiento</p>
+      <h2>🌑 ¿Dónde cae la nave?</h2>
+      <p>La nave va a dar saltos de tamaño <strong id="mtLabel">5</strong> empezando en la casilla 0. Hacé clic en <strong>todas las casillas donde la nave aterriza</strong> (sin verlas marcadas esta vez: ahora ustedes deciden).</p>
+      <div style="display:flex; gap:10px; justify-content:center; margin-bottom:10px;">
+        <button class="btn btn-ghost" onclick="restartMult(3)">Probar con salto 3</button>
+        <button class="btn btn-ghost" onclick="restartMult(5)">Probar con salto 5</button>
+        <button class="btn btn-ghost" onclick="restartMult(6)">Probar con salto 6</button>
+      </div>
+      <div class="viewport viewport-wide">
+        <div id="multGrid" class="gridnum" style="width:100%; padding:18px;"></div>
+      </div>
+      <div class="nav-row" style="margin-top:6px;">
+        <button class="btn btn-ok" onclick="checkMult()">Comprobar aterrizajes</button>
+      </div>
+      <div class="feedback" id="fb_mult"></div>
+
+      <div class="definition-box locked" id="multReveal">
+        <span class="term">Multiplicar es una repetición</span>
+        Cada vez que marcaste una casilla, en realidad calculaste <span class="pill">salto × cantidad de saltos</span>. Por ejemplo, con salto 5: la 3ª parada es 5 × 3 = 15.
+      </div>
+
+      <h3>Ahora con sus palabras</h3>
+      <p>Completen la frase (no hay una sola forma correcta, escriban lo que les parezca):</p>
+      <p style="background:var(--bg-panel-2); padding:14px; border-radius:10px;">"Las casillas donde cae la nave con un salto de tamaño N son los números que se obtienen <input type="text" class="fillblank" style="width:220px;" id="multGuess" placeholder="completá aquí"> de N."</p>
+      <button class="hint-btn" onclick="toggleHint('hintMult')">💡 Necesito una pista</button>
+      <div class="hint-box" id="hintMult">Pensá en lo que escribiste en la actividad anterior: 4, 8, 12, 16... ¿qué operación repetida los genera?</div>
+
+      ${navRow('◂ Volver', 'Siguiente estación ▸', 'next_s2', {disabled:true})}
+    </div>
+  </section>`;
+}
+
+function restartMult(n){
+  mult_target = n;
+  mult_selected = new Set();
+  document.getElementById('mtLabel').textContent = n;
+  document.getElementById('fb_mult').classList.remove('show');
+  const grid = document.getElementById('multGrid');
+  grid.innerHTML = '';
+  for(let i=0;i<=40;i++){
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.textContent = i;
+    cell.onclick = ()=>{
+      if(cell.classList.contains('locked')) return;
+      cell.classList.toggle('picked');
+      if(mult_selected.has(i)) mult_selected.delete(i); else mult_selected.add(i);
+    };
+    grid.appendChild(cell);
+  }
+}
+
+function checkMult(){
+  const grid = document.getElementById('multGrid');
+  const cells = grid.querySelectorAll('.cell');
+  let allOk = true;
+  cells.forEach(cell=>{
+    const val = parseInt(cell.textContent,10);
+    const shouldBe = (val % mult_target === 0);
+    const picked = cell.classList.contains('picked');
+    cell.classList.add('locked');
+    cell.classList.remove('picked');
+    if(shouldBe && picked){ cell.classList.add('correct'); }
+    else if(shouldBe && !picked){ cell.classList.add('wrong'); allOk=false; }
+    else if(!shouldBe && picked){ cell.classList.add('wrong'); allOk=false; }
+  });
+  const fb = document.getElementById('fb_mult');
+  fb.classList.add('show');
+  if(allOk){
+    fb.className='feedback show good';
+    fb.textContent = '¡Aterrizaje perfecto en todas las casillas! Esos números son los múltiplos de '+mult_target+'.';
+  } else {
+    fb.className='feedback show bad';
+    fb.textContent = 'Las casillas en rojo están mal: o faltó marcarlas, o se marcaron de más. Toquen "Probar con salto" otra vez para reintentar.';
+  }
+  document.getElementById('multReveal').classList.remove('locked');
+  maybeUnlock('next_s2');
+}
+
+function toggleHint(id){
+  document.getElementById(id).classList.toggle('show');
+}
+
+/* ============================================================
+   PANTALLA 3 — DESCUBRIMIENTO DE DIVISOR
+   Actividad inversa: repartir una cantidad en grupos iguales.
+   Se cierra con tabla de contraste múltiplo/divisor para que
+   el alumno la complete (anti-confusión explícita).
+   ============================================================ */
+function screen_s3(){
+  return `
+  <section class="screen" id="s3">
+    <div class="panel">
+      <p class="eyebrow">Estación 3 · Descubrimiento</p>
+      <h2>🌕 Repartiendo la tripulación</h2>
+      <p>Tenemos <strong>12 astronautas</strong> y hay que ubicarlos en cápsulas con <strong>la misma cantidad de personas en cada una</strong>, sin que sobre nadie. Probá distintos tamaños de cápsula:</p>
+      <div style="display:flex; gap:8px; justify-content:center; margin:14px 0; flex-wrap:wrap;">
+        ${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<button class="btn btn-ghost cap-btn" data-n="${n}" onclick="tryCapsule(${n})">${n}</button>`).join('')}
+      </div>
+      <div class="viewport viewport-wide" id="capsuleView">
+        <p style="color:var(--text-dim);">Elegí un tamaño de cápsula ↑</p>
+      </div>
+      <p id="capsuleResult" style="text-align:center; font-weight:700;"></p>
+
+      <h3>Anotá los que funcionaron</h3>
+      <p>¿Con qué tamaños de cápsula <strong>no sobró nadie</strong>? Marcalos:</p>
+      <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:10px;">
+        ${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<label class="pill" style="cursor:pointer;"><input type="checkbox" class="divChk" value="${n}" style="margin-right:6px;">${n}</label>`).join('')}
+      </div>
+      <div class="nav-row" style="margin-top:0;">
+        <button class="btn btn-ok" onclick="checkDivisors()">Comprobar</button>
+      </div>
+      <div class="feedback" id="fb_div"></div>
+
+      <div class="definition-box locked" id="divReveal">
+        <span class="term">Eso son los divisores</span>
+        1, 2, 3, 4, 6 y 12 reparten exactamente a 12 personas sin que sobre nadie. Esos números son los <strong>divisores de 12</strong>.
+      </div>
+
+      <h3 style="margin-top:28px;">🚨 Estación de control: no los confundan</h3>
+      <p>Completen esta tabla con sus propias palabras antes de seguir. No hay trampa: piensen en lo que acaban de descubrir.</p>
+      <table class="compare">
+        <tr><th></th><th>Múltiplo</th><th>Divisor</th></tr>
+        <tr>
+          <td>¿Cómo se obtiene?</td>
+          <td><input type="text" id="cmp1" placeholder="ej: multiplicando..."></td>
+          <td><input type="text" id="cmp2" placeholder="ej: repartiendo..."></td>
+        </tr>
+        <tr>
+          <td>¿Da un número finito o infinito de resultados?</td>
+          <td><input type="text" id="cmp3" placeholder="finito / infinito"></td>
+          <td><input type="text" id="cmp4" placeholder="finito / infinito"></td>
+        </tr>
+        <tr>
+          <td>Ejemplo con el número 12</td>
+          <td><input type="text" id="cmp5" placeholder="ej: 12, 24, 36..."></td>
+          <td><input type="text" id="cmp6" placeholder="ej: 1, 2, 3, 4, 6, 12"></td>
+        </tr>
+      </table>
+      <p style="color:var(--text-dim); font-size:14px;">📌 Esta tabla la completan ustedes en grupo y la discuten en voz alta con la clase — no se autoevalúa, es para fijar la diferencia antes de seguir.</p>
+
+      ${navRow('◂ Volver', 'Ir al peaje ▸', 'next_s3', {disabled:true})}
+    </div>
+  </section>`;
+}
+
+function tryCapsule(n){
+  document.querySelectorAll('.cap-btn').forEach(b=>b.classList.remove('btn'));
+  document.querySelectorAll('.cap-btn').forEach(b=>b.classList.add('btn-ghost'));
+  const total = 12;
+  const groups = Math.floor(total/n);
+  const remainder = total % n;
+  const view = document.getElementById('capsuleView');
+  view.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.style.display='flex'; wrap.style.flexWrap='wrap'; wrap.style.gap='10px'; wrap.style.justifyContent='center'; wrap.style.padding='10px';
+  for(let g=0; g<groups; g++){
+    const cap = document.createElement('div');
+    cap.style.background='var(--bg-panel-2)'; cap.style.border='2px solid var(--ok)'; cap.style.borderRadius='14px';
+    cap.style.padding='8px'; cap.style.fontSize='18px';
+    cap.textContent = '👨‍🚀'.repeat(n);
+    wrap.appendChild(cap);
+  }
+  if(remainder>0){
+    const cap = document.createElement('div');
+    cap.style.background='var(--err-dim)'; cap.style.border='2px solid var(--err)'; cap.style.borderRadius='14px';
+    cap.style.padding='8px'; cap.style.fontSize='18px';
+    cap.textContent = '👨‍🚀'.repeat(remainder);
+    wrap.appendChild(cap);
+  }
+  view.appendChild(wrap);
+  const result = document.getElementById('capsuleResult');
+  if(remainder===0){
+    result.style.color='var(--ok)';
+    result.textContent = `¡Justo! ${groups} cápsulas de ${n}, sin que sobre nadie.`;
+  } else {
+    result.style.color='var(--err)';
+    result.textContent = `Sobran ${remainder} astronautas flotando sin cápsula. Este tamaño no funciona.`;
+  }
+}
+
+function checkDivisors(){
+  const correctSet = [1,2,3,4,6,12];
+  const checked = Array.from(document.querySelectorAll('.divChk:checked')).map(c=>parseInt(c.value,10));
+  const ok = correctSet.length===checked.length && correctSet.every(v=>checked.includes(v));
+  const fb = document.getElementById('fb_div');
+  fb.classList.add('show');
+  if(ok){
+    fb.className='feedback show good';
+    fb.textContent = '¡Exacto! 1, 2, 3, 4, 6 y 12 son los tamaños de cápsula que no dejan a nadie afuera.';
+    document.getElementById('divReveal').classList.remove('locked');
+    maybeUnlock('next_s3');
+  } else {
+    fb.className='feedback show bad';
+    fb.textContent = 'Todavía falta algo: revisen probando cada tamaño de cápsula en el visor antes de tildarlo.';
+  }
+}
+
+/* ============================================================
+   PEAJE 1 — autoevaluable, multiple choice con feedback,
+   enfocado específicamente en distinguir múltiplo de divisor.
+   ============================================================ */
+const peaje1 = [
+  {
+    q:'18 es múltiplo de 6. ¿Por qué?',
+    opts:[
+      {t:'Porque 6 reparte exactamente a 18', correct:false, why:'Eso describiría a 6 como divisor de 18, no a 18 como múltiplo de 6 (aunque ambas cosas son ciertas, la pregunta es por el rol de "múltiplo").'},
+      {t:'Porque 18 = 6 × 3', correct:true, why:'Exacto: un múltiplo siempre se obtiene multiplicando al otro número por algún entero.'},
+      {t:'Porque 18 es más chico que 6', correct:false, why:'18 es más grande que 6, así que esta opción ni siquiera describe la situación real.'}
+    ]
+  },
+  {
+    q:'¿Cuál de estos números NO es divisor de 20?',
+    opts:[
+      {t:'4', correct:false, why:'20 ÷ 4 = 5 exacto, así que 4 sí es divisor de 20.'},
+      {t:'6', correct:true, why:'20 ÷ 6 = 3 y sobran 2. Como sobra resto, 6 no es divisor de 20.'},
+      {t:'5', correct:false, why:'20 ÷ 5 = 4 exacto, así que 5 sí es divisor de 20.'}
+    ]
+  },
+  {
+    q:'Los múltiplos de un número, ¿son una cantidad finita o infinita?',
+    opts:[
+      {t:'Finita: siempre se pueden contar todos', correct:false, why:'Si pudiéramos seguir multiplicando por números cada vez más grandes... ¿alguna vez se termina la lista?'},
+      {t:'Infinita: siempre hay uno más grande', correct:true, why:'Correcto. Por más múltiplo grande que encuentres, siempre podés multiplicar una vez más y conseguir otro mayor.'}
+    ]
+  },
+  {
+    q:'Los divisores de un número (distinto de 0), ¿son una cantidad finita o infinita?',
+    opts:[
+      {t:'Finita: como mucho llegan hasta el propio número', correct:true, why:'Correcto. Ningún divisor puede ser mayor que el número mismo, así que la lista siempre termina.'},
+      {t:'Infinita: siempre hay uno más grande', correct:false, why:'Pensá en los divisores de 12 que encontraron antes: 1, 2, 3, 4, 6, 12. ¿Hay alguno más grande que 12?'}
+    ]
+  },
+  {
+    q:'"7 es divisor de 35". ¿Esta frase es correcta?',
+    opts:[
+      {t:'Sí, porque 35 ÷ 7 = 5 exacto', correct:true, why:'Correcto: si la división es exacta (resto 0), el número que divide es divisor del otro.'},
+      {t:'No, en realidad 35 es divisor de 7', correct:false, why:'35 es mucho más grande que 7. Un divisor nunca puede ser mayor que el número al que divide (salvo casos especiales que veremos después). Revisá el orden de la frase.'}
+    ]
+  }
+];
+let peaje1_score = 0;
+let peaje1_answered = new Array(peaje1.length).fill(false);
+
+function screen_s4(){
+  const qs = peaje1.map((item,qi)=>`
+    <div class="panel" style="margin-bottom:14px;">
+      <p style="font-weight:700; font-size:18px;">${qi+1}. ${item.q}</p>
+      <div class="options">
+        ${item.opts.map((o,oi)=>`<button class="option" onclick="answerPeaje1(${qi},${oi})" id="p1_q${qi}_o${oi}">${o.t}</button>`).join('')}
+      </div>
+      <div class="feedback" id="p1_fb_${qi}"></div>
+    </div>
+  `).join('');
+
+  return `
+  <section class="screen" id="s4">
+    <div class="toll">
+      <p class="eyebrow">⛽ Peaje 1 de combustible</p>
+      <h2>Antes de seguir: ¿multiplicaste o repartiste?</h2>
+      <p>Respondan en grupo, debatan antes de tocar una opción. Apenas eligen, el panel les muestra si es correcto y por qué.</p>
+    </div>
+    ${qs}
+    <div class="panel">
+      <div class="scorebox">
+        <div class="scorecard"><div class="num" id="p1score">0 / ${peaje1.length}</div><div class="lab">Respuestas correctas</div></div>
+      </div>
+      ${navRow('◂ Volver', 'Cargar combustible y seguir ▸', 'next_s4', {disabled:true})}
+    </div>
+  </section>`;
+}
+
+function answerPeaje1(qi, oi){
+  if(peaje1_answered[qi]) return;
+  const item = peaje1[qi];
+  item.opts.forEach((o,idx)=>{
+    const btn = document.getElementById(`p1_q${qi}_o${idx}`);
+    btn.classList.add('disabled');
+    if(idx===oi){ btn.classList.add(o.correct?'correct':'wrong'); }
+  });
+  const fb = document.getElementById(`p1_fb_${qi}`);
+  fb.classList.add('show', item.opts[oi].correct?'good':'bad');
+  fb.textContent = item.opts[oi].why;
+  peaje1_answered[qi] = true;
+  if(item.opts[oi].correct) peaje1_score++;
+  document.getElementById('p1score').textContent = `${peaje1_score} / ${peaje1.length}`;
+  if(peaje1_answered.every(Boolean)) maybeUnlock('next_s4');
+}
+
+/* ============================================================
+   PANTALLA 5 — PAR E IMPAR (descubrimiento por parejas)
+   ============================================================ */
+let parImpar_n = 7;
+function screen_s5(){
+  return `
+  <section class="screen" id="s5">
+    <div class="panel">
+      <p class="eyebrow">Estación 4 · Descubrimiento</p>
+      <h2>🌗 ¿Quedan todos emparejados?</h2>
+      <p>Cada astronauta necesita compartir cápsula con otro, de a <strong>2 en 2</strong>. Elegí una cantidad de astronautas y mirá si alguno queda solo:</p>
+      <div style="display:flex; gap:8px; justify-content:center; margin:14px 0; flex-wrap:wrap;">
+        ${[4,5,6,7,8,9,10,11,12,13].map(n=>`<button class="btn btn-ghost pi-btn" data-n="${n}" onclick="tryParImpar(${n})">${n}</button>`).join('')}
+      </div>
+      <div class="viewport viewport-wide" id="piView">
+        <p style="color:var(--text-dim);">Elegí una cantidad ↑</p>
+      </div>
+      <p id="piResult" style="text-align:center; font-weight:700;"></p>
+
+      <h3>Clasifiquen lo que observaron</h3>
+      <p>De los números que probaron, ¿cuáles dejaron a alguien sin pareja y cuáles no? Escriban al menos 3 ejemplos de cada uno:</p>
+      <div class="grid-2">
+        <div>
+          <label style="color:var(--ok); font-weight:700;">Todos emparejados (PAR)</label><br>
+          <input type="text" class="fillblank" style="width:100%; margin-top:6px;" id="parEj" placeholder="ej: 4, 6, 8...">
+        </div>
+        <div>
+          <label style="color:var(--err); font-weight:700;">Alguien sin pareja (IMPAR)</label><br>
+          <input type="text" class="fillblank" style="width:100%; margin-top:6px;" id="imparEj" placeholder="ej: 5, 7, 9...">
+        </div>
+      </div>
+
+      <div class="definition-box" style="margin-top:18px;">
+        <span class="term">Pista de conexión con lo anterior 🔗</span>
+        Un número es <strong>par</strong> exactamente cuando <strong>2 es divisor de él</strong> (la división por 2 es exacta). Si 2 NO es divisor, el número es <strong>impar</strong>.
+      </div>
+
+      ${navRow('◂ Volver', 'Siguiente estación ▸', 'next_s5', {disabled:false})}
+    </div>
+  </section>`;
+}
+
+function tryParImpar(n){
+  document.querySelectorAll('.pi-btn').forEach(b=>b.classList.remove('btn'));
+  document.querySelectorAll('.pi-btn').forEach(b=>b.classList.add('btn-ghost'));
+  const view = document.getElementById('piView');
+  view.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.style.display='flex'; wrap.style.flexWrap='wrap'; wrap.style.gap='10px'; wrap.style.justifyContent='center'; wrap.style.padding='10px';
+  const pairs = Math.floor(n/2);
+  const remainder = n % 2;
+  for(let g=0; g<pairs; g++){
+    const cap = document.createElement('div');
+    cap.style.background='var(--bg-panel-2)'; cap.style.border='2px solid var(--ok)'; cap.style.borderRadius='14px';
+    cap.style.padding='8px'; cap.style.fontSize='20px';
+    cap.textContent = '👨‍🚀👨‍🚀';
+    wrap.appendChild(cap);
+  }
+  if(remainder>0){
+    const cap = document.createElement('div');
+    cap.style.background='var(--err-dim)'; cap.style.border='2px solid var(--err)'; cap.style.borderRadius='14px';
+    cap.style.padding='8px'; cap.style.fontSize='20px';
+    cap.textContent = '👨‍🚀';
+    wrap.appendChild(cap);
+  }
+  view.appendChild(wrap);
+  const result = document.getElementById('piResult');
+  if(remainder===0){
+    result.style.color='var(--ok)';
+    result.textContent = `${n}: todos en pareja → es PAR`;
+  } else {
+    result.style.color='var(--err)';
+    result.textContent = `${n}: queda 1 astronauta sin pareja → es IMPAR`;
+  }
+}
+
+/* ============================================================
+   PANTALLA 6 — PRIMO Y COMPUESTO
+   Actividad: armar una "formación rectangular" de naves con N
+   unidades. Si solo existe la formación 1×N, es primo. Si hay
+   más de una forma, es compuesto.
+   ============================================================ */
+function screen_s6(){
+  return `
+  <section class="screen" id="s6">
+    <div class="panel">
+      <p class="eyebrow">Estación 5 · Descubrimiento</p>
+      <h2>🌟 Formaciones de naves</h2>
+      <p>Con una cantidad N de naves hay que armar una <strong>formación rectangular</strong> (filas × columnas, todas las filas iguales). Probá distintas cantidades y fijate de <strong>cuántas formas distintas</strong> se puede armar el rectángulo:</p>
+      <div style="display:flex; gap:8px; justify-content:center; margin:14px 0; flex-wrap:wrap;">
+        ${[2,3,4,5,6,7,8,9,10,11,12].map(n=>`<button class="btn btn-ghost pc-btn" data-n="${n}" onclick="tryFormation(${n})">${n}</button>`).join('')}
+      </div>
+      <div class="viewport viewport-wide" id="pcView">
+        <p style="color:var(--text-dim);">Elegí una cantidad de naves ↑</p>
+      </div>
+      <p id="pcResult" style="text-align:center; font-weight:700;"></p>
+      <div id="pcFormations" style="display:flex; flex-direction:column; gap:10px; margin-top:10px;"></div>
+
+      <h3>Clasificación</h3>
+      <p>De los números 2 a 12, escriban los que <strong>solo</strong> se pudieron formar de 1×N (ninguna otra formación rectangular):</p>
+      <input type="text" class="fillblank" style="width:100%;" id="primosEj" placeholder="ej: 2, 3, 5, 7...">
+
+      <div class="definition-box" style="margin-top:14px;">
+        <span class="term">Conexión con divisores 🔗</span>
+        Las "formaciones rectangular posibles" son, en realidad, <strong>pares de divisores</strong>. Si un número solo tiene 2 divisores (el 1 y él mismo), decimos que es <strong>primo</strong>. Si tiene más de 2 divisores, es <strong>compuesto</strong>.
+      </div>
+
+      ${navRow('◂ Volver', 'Ir al peaje ▸', 'next_s6', {disabled:false})}
+    </div>
+  </section>`;
+}
+
+function tryFormation(n){
+  document.querySelectorAll('.pc-btn').forEach(b=>b.classList.remove('btn'));
+  document.querySelectorAll('.pc-btn').forEach(b=>b.classList.add('btn-ghost'));
+  const view = document.getElementById('pcView');
+  const formationsDiv = document.getElementById('pcFormations');
+  view.innerHTML = '';
+  formationsDiv.innerHTML = '';
+
+  // buscar todas las formaciones rectangulares a*b=n, a<=b
+  const forms = [];
+  for(let a=1; a*a<=n; a++){
+    if(n % a === 0){ forms.push([a, n/a]); }
+  }
+  view.innerHTML = `<div style="font-size:60px;">🛸</div>`;
+
+  forms.forEach(([a,b])=>{
+    const row = document.createElement('div');
+    row.style.background='var(--bg-panel-2)'; row.style.border='1px solid var(--line)'; row.style.borderRadius='10px';
+    row.style.padding='10px'; row.style.fontFamily='var(--mono)'; row.style.fontSize='14px';
+    let grid = '';
+    for(let r=0;r<a;r++){
+      grid += '<div>' + '🛸'.repeat(b) + '</div>';
+    }
+    row.innerHTML = `<strong>${a} × ${b} = ${n}</strong><div style="margin-top:6px; line-height:1.3;">${grid}</div>`;
+    formationsDiv.appendChild(row);
+  });
+
+  const result = document.getElementById('pcResult');
+  if(forms.length === 1){
+    result.style.color='var(--ok)';
+    result.textContent = `${n}: solo existe la formación 1 × ${n} → es PRIMO`;
+  } else {
+    result.style.color='var(--fuel)';
+    result.textContent = `${n}: hay ${forms.length} formaciones distintas → es COMPUESTO`;
+  }
+}
+
+/* ============================================================
+   PEAJE 2 — autoevaluable: par/impar y primo/compuesto
+   ============================================================ */
+const peaje2 = [
+  {
+    q:'¿Por qué 14 es un número par?',
+    opts:[
+      {t:'Porque 14 es múltiplo de 7', correct:false, why:'Es cierto que 14 es múltiplo de 7, pero eso no es lo que define a un número como "par". Pensá en la división por 2.'},
+      {t:'Porque 2 es divisor de 14 (14 ÷ 2 = 7 exacto)', correct:true, why:'Correcto: par significa exactamente eso, que 2 divide exacto.'},
+      {t:'Porque termina en 4', correct:false, why:'Esto es una consecuencia (un criterio rápido para detectarlo), pero la razón de fondo es que 2 lo divide exacto.'}
+    ]
+  },
+  {
+    q:'¿Cuál de estos números es primo?',
+    opts:[
+      {t:'9', correct:false, why:'9 = 1×9 pero también 9 = 3×3. Tiene 3 divisores (1, 3, 9), así que es compuesto.'},
+      {t:'11', correct:true, why:'Correcto: la única formación posible es 1×11. Sus únicos divisores son 1 y 11.'},
+      {t:'15', correct:false, why:'15 = 1×15 y también 3×5. Tiene 4 divisores, así que es compuesto.'}
+    ]
+  },
+  {
+    q:'¿El número 1 es primo, compuesto, o ninguna de las dos cosas?',
+    opts:[
+      {t:'Es primo, porque solo se divide por 1', correct:false, why:'Para ser primo necesita exactamente 2 divisores distintos. El 1 solo tiene un divisor (él mismo), no dos.'},
+      {t:'No es primo ni compuesto: es un caso especial', correct:true, why:'Correcto. El 1 tiene un único divisor (1), por eso no entra en ninguna de las dos categorías.'}
+    ]
+  },
+  {
+    q:'Un número compuesto, ¿cuántos divisores tiene como mínimo?',
+    opts:[
+      {t:'2', correct:false, why:'Con exactamente 2 divisores el número es primo, no compuesto.'},
+      {t:'3 o más', correct:true, why:'Correcto: en cuanto aparece un tercer divisor además del 1 y de sí mismo, el número pasa a ser compuesto.'}
+    ]
+  }
+];
+let peaje2_score = 0;
+let peaje2_answered = new Array(peaje2.length).fill(false);
+
+function screen_s7(){
+  const qs = peaje2.map((item,qi)=>`
+    <div class="panel" style="margin-bottom:14px;">
+      <p style="font-weight:700; font-size:18px;">${qi+1}. ${item.q}</p>
+      <div class="options">
+        ${item.opts.map((o,oi)=>`<button class="option" onclick="answerPeaje2(${qi},${oi})" id="p2_q${qi}_o${oi}">${o.t}</button>`).join('')}
+      </div>
+      <div class="feedback" id="p2_fb_${qi}"></div>
+    </div>
+  `).join('');
+
+  return `
+  <section class="screen" id="s7">
+    <div class="toll">
+      <p class="eyebrow">⛽ Peaje 2 de combustible</p>
+      <h2>Par, impar, primo, compuesto</h2>
+      <p>Mismo sistema: debatan antes de elegir.</p>
+    </div>
+    ${qs}
+    <div class="panel">
+      <div class="scorebox">
+        <div class="scorecard"><div class="num" id="p2score">0 / ${peaje2.length}</div><div class="lab">Respuestas correctas</div></div>
+      </div>
+      ${navRow('◂ Volver', 'Cargar combustible y seguir ▸', 'next_s7', {disabled:true})}
+    </div>
+  </section>`;
+}
+
+function answerPeaje2(qi, oi){
+  if(peaje2_answered[qi]) return;
+  const item = peaje2[qi];
+  item.opts.forEach((o,idx)=>{
+    const btn = document.getElementById(`p2_q${qi}_o${idx}`);
+    btn.classList.add('disabled');
+    if(idx===oi){ btn.classList.add(o.correct?'correct':'wrong'); }
+  });
+  const fb = document.getElementById(`p2_fb_${qi}`);
+  fb.classList.add('show', item.opts[oi].correct?'good':'bad');
+  fb.textContent = item.opts[oi].why;
+  peaje2_answered[qi] = true;
+  if(item.opts[oi].correct) peaje2_score++;
+  document.getElementById('p2score').textContent = `${peaje2_score} / ${peaje2.length}`;
+  if(peaje2_answered.every(Boolean)) maybeUnlock('next_s7');
+}
+
+/* ============================================================
+   PANTALLA 8 — CRITERIOS DE DIVISIBILIDAD
+   Descubrimiento de patrones (terminación, suma de cifras) +
+   juego de clasificación rápida con feedback inmediato.
+   ============================================================ */
+function screen_s8(){
+  return `
+  <section class="screen" id="s8">
+    <div class="panel">
+      <p class="eyebrow">Estación 6 · Descubrimiento de patrones</p>
+      <h2>🔭 Radar de divisibilidad</h2>
+      <p>Ya saben encontrar divisores probando la división. Pero hay <strong>atajos</strong> (criterios) para saber rápido, sin dividir, si un número es divisible por otro. Vamos a descubrirlos mirando ejemplos.</p>
+
+      <h3>Pista A — divisibilidad por 2</h3>
+      <p>Miren estos múltiplos de 2: <span class="pill">14</span><span class="pill">28</span><span class="pill">130</span><span class="pill">256</span><span class="pill">3072</span>. ¿Qué tienen en común sus últimas cifras?</p>
+      <input type="text" class="fillblank" style="width:260px;" id="reglaD2" placeholder="terminan en...">
+
+      <h3>Pista B — divisibilidad por 5</h3>
+      <p>Miren estos múltiplos de 5: <span class="pill">15</span><span class="pill">40</span><span class="pill">235</span><span class="pill">1000</span>. ¿En qué terminan siempre?</p>
+      <input type="text" class="fillblank" style="width:260px;" id="reglaD5" placeholder="terminan en...">
+
+      <h3>Pista C — divisibilidad por 10</h3>
+      <p><span class="pill">30</span><span class="pill">120</span><span class="pill">4500</span> son múltiplos de 10. ¿En qué terminan?</p>
+      <input type="text" class="fillblank" style="width:260px;" id="reglaD10" placeholder="terminan en...">
+
+      <h3>Pista D — divisibilidad por 3 (la más sorprendente)</h3>
+      <p>Esta no depende de la última cifra. Sumá los dígitos de cada número y fijate qué pasa:</p>
+      <table class="compare">
+        <tr><th>Número</th><th>Suma de sus dígitos</th><th>¿Es múltiplo de 3?</th></tr>
+        <tr><td>12</td><td>1+2 = 3</td><td>Sí (12 ÷ 3 = 4)</td></tr>
+        <tr><td>27</td><td>2+7 = 9</td><td>Sí (27 ÷ 3 = 9)</td></tr>
+        <tr><td>41</td><td>4+1 = 5</td><td>No</td></tr>
+        <tr><td>123</td><td>1+2+3 = 6</td><td>Sí (123 ÷ 3 = 41)</td></tr>
+      </table>
+      <p>¿Qué tienen en común las sumas de los casos que SÍ son múltiplos de 3?</p>
+      <input type="text" class="fillblank" style="width:260px;" id="reglaD3" placeholder="la suma es...">
+
+      <div class="nav-row" style="margin:14px 0 0;">
+        <button class="btn btn-ok" onclick="revealCriterios()">Comprobar mis reglas</button>
+      </div>
+      <div class="feedback" id="fb_criterios"></div>
+
+      <div class="definition-box locked" id="criteriosReveal">
+        <span class="term">Los criterios de divisibilidad</span>
+        <ul style="margin:6px 0 0; padding-left:20px;">
+          <li><strong>÷2:</strong> termina en 0, 2, 4, 6 u 8 (cifra par).</li>
+          <li><strong>÷3:</strong> la suma de sus dígitos es múltiplo de 3.</li>
+          <li><strong>÷5:</strong> termina en 0 o en 5.</li>
+          <li><strong>÷10:</strong> termina en 0.</li>
+        </ul>
+      </div>
+
+      <h3 style="margin-top:24px;">🎮 Radar rápido</h3>
+      <p>Apenas aparezca el número, marquen por cuáles de estos números es divisible <strong>sin dividir</strong>, solo usando los criterios:</p>
+      <div id="radarGame"></div>
+      <div class="nav-row" style="margin-top:10px;">
+        <button class="btn btn-ghost" onclick="newRadar()">🔄 Nuevo número</button>
+      </div>
+
+      ${navRow('◂ Volver', 'Ir a los juegos ▸', 'next_s8', {disabled:false})}
+    </div>
+  </section>`;
+}
+
+function revealCriterios(){
+  document.getElementById('criteriosReveal').classList.remove('locked');
+  const fb = document.getElementById('fb_criterios');
+  fb.classList.add('show','good');
+  fb.textContent = 'Comparen lo que escribieron con el recuadro de abajo. Si alguna regla no coincide, discutan por qué.';
+}
+
+let radarAnswers = {};
+function newRadar(){
+  const n = Math.floor(Math.random()*900)+10;
+  radarAnswers = {2: n%2===0, 3: (String(n).split('').reduce((a,d)=>a+Number(d),0))%3===0, 5: n%5===0, 10: n%10===0};
+  const div = document.getElementById('radarGame');
+  div.innerHTML = `
+    <div class="viewport" style="max-width:220px;">
+      <div style="font-family:var(--mono); font-size:46px; font-weight:700;">${n}</div>
+    </div>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      ${[2,3,5,10].map(d=>`<button class="btn btn-ghost radar-btn" data-d="${d}" onclick="checkRadar(${n},${d}, this)">÷ ${d}</button>`).join('')}
+    </div>
+    <p style="text-align:center; color:var(--text-dim); font-size:14px; margin-top:8px;">Tocá los divisores que creas correctos. Cada uno te dice si acertaste al instante.</p>
+  `;
+}
+
+function checkRadar(n, d, btn){
+  const isDivisible = radarAnswers[d];
+  btn.classList.remove('btn-ghost');
+  btn.classList.add(isDivisible ? 'btn-ok' : 'btn');
+  btn.style.background = isDivisible ? 'var(--ok)' : 'var(--err)';
+  btn.style.color = '#0B1026';
+  btn.innerHTML = `÷ ${d} ${isDivisible? '✓ sí' : '✗ no'}`;
+  btn.disabled = true;
+}
+
+/* ============================================================
+   PANTALLA 9 — JUEGOS DE REFUERZO
+   9a) Sopa de letras  9b) Nonograma de múltiplos  9c) Emparejar
+   ============================================================ */
+function screen_s9(){
+  return `
+  <section class="screen" id="s9">
+    <div class="panel">
+      <p class="eyebrow">Sala de juegos</p>
+      <h2>🎮 Tres desafíos antes del informe final</h2>
+      <p>Estos juegos no se autoevalúan con puntaje: son para que el vocabulario quede grabado de forma divertida antes de leer las definiciones formales.</p>
+    </div>
+
+    <div class="panel">
+      <h3>🔤 Sopa de letras: vocabulario de la misión</h3>
+      <p>Buscá las 6 palabras escondidas: <span class="pill">MULTIPLO</span><span class="pill">DIVISOR</span><span class="pill">PAR</span><span class="pill">IMPAR</span><span class="pill">PRIMO</span><span class="pill">COMPUESTO</span></p>
+      <div id="wsContainer"></div>
+      <p id="wsStatus" style="text-align:center; color:var(--text-dim);">Hacé clic y arrastrá (o tocá letra por letra) para marcar una palabra.</p>
+    </div>
+
+    <div class="panel">
+      <h3>🧩 Nonograma: dibujá usando múltiplos de 3</h3>
+      <p>En cada fila/columna, el número indica <strong>cuántas celdas hay que pintar</strong>. Pista: en este nonograma, los números de las pistas son siempre múltiplos de 3 — fijate qué figura aparece.</p>
+      <div class="nono-wrap" id="nonoContainer"></div>
+      <p id="nonoStatus" style="text-align:center; color:var(--text-dim);"></p>
+    </div>
+
+    <div class="panel">
+      <h3>🔗 Emparejar: número con su categoría</h3>
+      <p>Hacé clic en un número y después en la categoría que le corresponde (puede tener varias, encontralas todas).</p>
+      <div id="matchGame"></div>
+    </div>
+
+    <div class="panel">
+      ${navRow('◂ Volver', 'Ver el marco teórico ▸', 'next_s9')}
+    </div>
+  </section>`;
+}
+
+/* --- 9a: sopa de letras --- */
+const WS_WORDS = ['MULTIPLO','DIVISOR','PAR','IMPAR','PRIMO','COMPUESTO'];
+const WS_SIZE = 11;
+let wsGridData = [];
+let wsFound = new Set();
+let wsSelecting = false;
+let wsSelStart = null;
+let wsSelCells = [];
+
+function buildWordSearch(){
+  // grilla simple: colocamos palabras en filas/columnas fijas que sabemos que caben en 11x11
+  const placements = [
+    {w:'MULTIPLO', r:0, c:0, dr:0, dc:1},
+    {w:'DIVISOR',  r:2, c:3, dr:1, dc:0},
+    {w:'PAR',      r:9, c:0, dr:0, dc:1},
+    {w:'IMPAR',    r:5, c:7, dr:1, dc:0},
+    {w:'PRIMO',    r:7, c:5, dr:0, dc:1},
+    {w:'COMPUESTO',r:1, c:1, dr:1, dc:1},
+  ];
+  const grid = Array.from({length:WS_SIZE},()=>Array.from({length:WS_SIZE},()=>null));
+  placements.forEach(p=>{
+    for(let i=0;i<p.w.length;i++){
+      const rr = p.r + p.dr*i, cc = p.c + p.dc*i;
+      grid[rr][cc] = {letter:p.w[i], word:p.w};
+    }
+  });
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for(let r=0;r<WS_SIZE;r++) for(let c=0;c<WS_SIZE;c++){
+    if(!grid[r][c]) grid[r][c] = {letter:letters[Math.floor(Math.random()*letters.length)], word:null};
+  }
+  wsGridData = grid;
+}
+
+function renderWordSearch(){
+  buildWordSearch();
+  wsFound = new Set();
+  const cont = document.getElementById('wsContainer');
+  const div = document.createElement('div');
+  div.className = 'wordsearch';
+  div.style.gridTemplateColumns = `repeat(${WS_SIZE}, 1fr)`;
+  for(let r=0;r<WS_SIZE;r++){
+    for(let c=0;c<WS_SIZE;c++){
+      const cell = document.createElement('div');
+      cell.className = 'ws-cell';
+      cell.textContent = wsGridData[r][c].letter;
+      cell.dataset.r = r; cell.dataset.c = c;
+      cell.onmousedown = (e)=>{e.preventDefault(); wsSelecting=true; wsSelStart={r,c}; wsSelCells=[cell]; cell.classList.add('sel');};
+      cell.onmouseenter = ()=>{
+        if(!wsSelecting) return;
+        wsSelCells.forEach(x=>x.classList.remove('sel'));
+        wsSelCells = computeLine(wsSelStart, {r,c});
+        wsSelCells.forEach(x=>x.classList.add('sel'));
+      };
+      cell.onclick = ()=>{
+        // soporte touch: tap inicio, tap fin
+        if(!wsSelecting){ wsSelecting=true; wsSelStart={r,c}; wsSelCells=[cell]; cell.classList.add('sel'); }
+        else {
+          wsSelCells.forEach(x=>x.classList.remove('sel'));
+          wsSelCells = computeLine(wsSelStart, {r,c});
+          wsSelCells.forEach(x=>x.classList.add('sel'));
+          finishSelection();
+        }
+      };
+      div.appendChild(cell);
+    }
+  }
+  document.onmouseup = ()=>{ if(wsSelecting) finishSelection(); };
+  cont.innerHTML = '';
+  cont.appendChild(div);
+}
+
+function computeLine(start, end){
+  const cells = [];
+  const dr = Math.sign(end.r-start.r), dc = Math.sign(end.c-start.c);
+  let r=start.r, c=start.c;
+  const allDiv = document.querySelectorAll('.ws-cell');
+  const get = (r,c)=>Array.from(allDiv).find(x=>+x.dataset.r===r && +x.dataset.c===c);
+  cells.push(get(r,c));
+  while(r!==end.r || c!==end.c){
+    r+=dr; c+=dc;
+    const el = get(r,c);
+    if(el) cells.push(el);
+    if(cells.length>15) break;
+  }
+  return cells.filter(Boolean);
+}
+
+function finishSelection(){
+  wsSelecting = false;
+  const word = wsSelCells.map(c=>c.textContent).join('');
+  const reversed = word.split('').reverse().join('');
+  const match = WS_WORDS.find(w=>w===word || w===reversed);
+  if(match && !wsFound.has(match)){
+    wsFound.add(match);
+    wsSelCells.forEach(c=>{c.classList.remove('sel'); c.classList.add('found');});
+  } else {
+    wsSelCells.forEach(c=>c.classList.remove('sel'));
+  }
+  wsSelCells = [];
+  const status = document.getElementById('wsStatus');
+  if(status) status.textContent = `Encontradas: ${wsFound.size} / ${WS_WORDS.length}`;
+}
+
+/* --- 9b: nonograma (figura: una flecha simple, pistas múltiplos de 3) --- */
+// patrón 9x9, filas/cols con conteos múltiplos de 3 donde aplica
+const NONO_SOLUTION = [
+  [0,0,0,1,0,0,0,0,0],
+  [0,0,1,1,1,0,0,0,0],
+  [0,1,1,1,1,1,0,0,0],
+  [1,1,1,1,1,1,1,0,0],
+  [0,0,0,1,0,0,0,0,0],
+  [0,0,0,1,0,0,0,0,0],
+  [0,0,0,1,0,0,0,0,0],
+  [0,0,0,1,0,0,0,0,0],
+  [0,0,0,1,0,0,0,0,0]
+];
+let nonoUser = [];
+
+function rowClue(arr){
+  const groups = [];
+  let count=0;
+  for(const v of arr){ if(v===1) count++; else { if(count>0) groups.push(count); count=0; } }
+  if(count>0) groups.push(count);
+  return groups.length? groups.join(' ') : '0';
+}
+function colClue(matrix, c){
+  const col = matrix.map(row=>row[c]);
+  return rowClue(col);
+}
+
+function renderNonogram(){
+  nonoUser = Array.from({length:9},()=>Array(9).fill(0));
+  const cont = document.getElementById('nonoContainer');
+  const size = 9;
+  const grid = document.createElement('div');
+  grid.className = 'nono-grid';
+  grid.style.gridTemplateColumns = `70px repeat(${size}, 34px)`;
+  // fila de pistas de columnas
+  const cornerEmpty = document.createElement('div');
+  cornerEmpty.className = 'nono-clue';
+  grid.appendChild(cornerEmpty);
+  for(let c=0;c<size;c++){
+    const clue = document.createElement('div');
+    clue.className = 'nono-clue';
+    clue.style.height='34px';
+    clue.textContent = colClue(NONO_SOLUTION, c);
+    grid.appendChild(clue);
+  }
+  for(let r=0;r<size;r++){
+    const rowClueEl = document.createElement('div');
+    rowClueEl.className = 'nono-clue';
+    rowClueEl.textContent = rowClue(NONO_SOLUTION[r]);
+    grid.appendChild(rowClueEl);
+    for(let c=0;c<size;c++){
+      const cell = document.createElement('div');
+      cell.className = 'nono-cell';
+      cell.onclick = ()=>{
+        nonoUser[r][c] = nonoUser[r][c]?0:1;
+        cell.classList.toggle('on');
+        checkNonogram();
+      };
+      grid.appendChild(cell);
+    }
+  }
+  cont.innerHTML = '';
+  cont.appendChild(grid);
+}
+
+function checkNonogram(){
+  const status = document.getElementById('nonoStatus');
+  const match = JSON.stringify(nonoUser) === JSON.stringify(NONO_SOLUTION);
+  if(match){
+    status.textContent = '🎉 ¡Apareció la figura! Una flecha hecha con pistas que son todas múltiplos de 3.';
+    status.style.color = 'var(--ok)';
+  } else {
+    status.textContent = 'Sigan pintando según las pistas de cada fila y columna...';
+    status.style.color = 'var(--text-dim)';
+  }
+}
+
+/* --- 9c: emparejar número con categoría(s) --- */
+const MATCH_NUMBERS = [
+  {n:12, cats:['par','compuesto','multiplo6']},
+  {n:7,  cats:['impar','primo']},
+  {n:15, cats:['impar','compuesto','multiplo5']},
+  {n:9,  cats:['impar','compuesto']},
+  {n:10, cats:['par','compuesto','multiplo5']},
+];
+const MATCH_CATS = [
+  {id:'par', label:'Par'},
+  {id:'impar', label:'Impar'},
+  {id:'primo', label:'Primo'},
+  {id:'compuesto', label:'Compuesto'},
+  {id:'multiplo5', label:'Múltiplo de 5'},
+  {id:'multiplo6', label:'Múltiplo de 6'},
+];
+let matchSelectedNum = null;
+let matchFoundPairs = new Set();
+
+function renderMatchGame(){
+  const div = document.getElementById('matchGame');
+  div.innerHTML = `
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;" id="matchNums">
+      ${MATCH_NUMBERS.map(item=>`<button class="btn btn-ghost match-num" data-n="${item.n}" onclick="selectMatchNum(${item.n})">${item.n}</button>`).join('')}
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;" id="matchCats">
+      ${MATCH_CATS.map(c=>`<button class="btn btn-ghost match-cat" data-c="${c.id}" onclick="selectMatchCat('${c.id}')">${c.label}</button>`).join('')}
+    </div>
+    <p id="matchStatus" style="margin-top:10px; color:var(--text-dim);">Encontradas: 0</p>
+  `;
+}
+
+function selectMatchNum(n){
+  matchSelectedNum = n;
+  document.querySelectorAll('.match-num').forEach(b=>{
+    b.style.outline = (+b.dataset.n===n) ? '3px solid var(--fuel)' : 'none';
+  });
+}
+
+function selectMatchCat(catId){
+  if(matchSelectedNum===null) return;
+  const key = matchSelectedNum+'-'+catId;
+  const item = MATCH_NUMBERS.find(x=>x.n===matchSelectedNum);
+  const catBtn = document.querySelector(`.match-cat[data-c="${catId}"]`);
+  if(item.cats.includes(catId) && !matchFoundPairs.has(key)){
+    matchFoundPairs.add(key);
+    catBtn.style.boxShadow = '0 0 0 2px var(--ok) inset';
+    const numBtn = document.querySelector(`.match-num[data-n="${matchSelectedNum}"]`);
+    numBtn.style.boxShadow = '0 0 0 2px var(--ok) inset';
+    document.getElementById('matchStatus').textContent = `Encontradas: ${matchFoundPairs.size}`;
+  } else if(!item.cats.includes(catId)){
+    catBtn.style.boxShadow = '0 0 0 2px var(--err) inset';
+    setTimeout(()=>{catBtn.style.boxShadow='none';}, 500);
+  }
+}
+
+/* ============================================================
+   PANTALLA 10 — MARCO TEÓRICO FORMAL
+   Llega después de todo el recorrido de descubrimiento: ahora
+   se presentan las definiciones "oficiales" como una confirmación
+   de lo que ya construyeron, no como información nueva.
+   ============================================================ */
+function screen_s10(){
+  return `
+  <section class="screen" id="s10">
+    <div class="panel">
+      <p class="eyebrow">📡 Transmisión desde la base</p>
+      <h2>Marco teórico: lo que ya descubrieron, con nombre oficial</h2>
+      <p>Llegó la confirmación desde la base espacial. Lean cada definición y va a sonarles familiar: es exactamente lo que estuvieron haciendo en cada estación.</p>
+
+      <div class="definition-box">
+        <span class="term">Múltiplo</span>
+        Un número <strong>a</strong> es múltiplo de un número <strong>b</strong> cuando existe un número entero <strong>k</strong> tal que a = b × k. Dicho de otra forma: los múltiplos de b se obtienen multiplicando b por 1, por 2, por 3, por 4... Todo número tiene <strong>infinitos múltiplos</strong>.
+      </div>
+
+      <div class="definition-box">
+        <span class="term">Divisor</span>
+        Un número <strong>b</strong> es divisor de un número <strong>a</strong> cuando la división a ÷ b es exacta (el resto es 0). Todo número (mayor que 1) tiene una <strong>cantidad finita</strong> de divisores, y ninguno de ellos puede ser mayor que el propio número.
+      </div>
+
+      <div class="definition-box">
+        <span class="term">Relación entre ambos</span>
+        Múltiplo y divisor son <strong>dos caras de la misma relación</strong>: si decimos "12 es múltiplo de 4", también es cierto que "4 es divisor de 12". Lo que cambia es desde qué número se mira la relación.
+      </div>
+
+      <div class="definition-box">
+        <span class="term">Número par e impar</span>
+        Un número es <strong>par</strong> si 2 es uno de sus divisores (la división por 2 es exacta). Si no lo es, el número es <strong>impar</strong>.
+      </div>
+
+      <div class="definition-box">
+        <span class="term">Número primo y compuesto</span>
+        Un número es <strong>primo</strong> cuando tiene exactamente dos divisores: el 1 y él mismo. Un número es <strong>compuesto</strong> cuando tiene más de dos divisores. El número <strong>1</strong> no es primo ni compuesto: es un caso especial con un solo divisor.
+      </div>
+
+      <div class="definition-box">
+        <span class="term">Criterios de divisibilidad</span>
+        <ul style="margin:6px 0 0; padding-left:20px;">
+          <li>Un número es divisible por <strong>2</strong> si termina en cifra par (0, 2, 4, 6, 8).</li>
+          <li>Un número es divisible por <strong>3</strong> si la suma de sus dígitos es múltiplo de 3.</li>
+          <li>Un número es divisible por <strong>5</strong> si termina en 0 o en 5.</li>
+          <li>Un número es divisible por <strong>10</strong> si termina en 0.</li>
+        </ul>
+      </div>
+
+      <h3>Última tarea antes del informe final</h3>
+      <p>Vuelvan a la tabla comparativa que completaron en la Estación 3. Compárenla con estas definiciones oficiales: ¿qué tenían bien? ¿qué cambiarían ahora?</p>
+
+      ${navRow('◂ Volver', 'Ir a la autoevaluación final ▸', 'next_s10')}
+    </div>
+  </section>`;
+}
+
+/* ============================================================
+   PANTALLA 11 — AUTOEVALUACIÓN FINAL DETALLADA
+   Tres bloques: comprensión, aplicación, transferencia.
+   Cada ítem se autocorrige; al final hay un resumen de puntaje
+   por bloque para que la docente vea dónde quedaron dudas.
+   ============================================================ */
+const finalEval = {
+  comprension: [
+    {
+      type:'mc',
+      q:'¿Cuál de estas afirmaciones describe mejor qué es un múltiplo?',
+      opts:[
+        {t:'Un número que reparte exacto a otro', correct:false},
+        {t:'Un número que se obtiene multiplicando otro por un entero', correct:true},
+        {t:'Un número que tiene exactamente dos divisores', correct:false}
+      ],
+      why:'El múltiplo se genera multiplicando; el divisor es el que reparte exacto.'
+    },
+    {
+      type:'mc',
+      q:'¿Cuál de estas afirmaciones describe mejor qué es un divisor?',
+      opts:[
+        {t:'Un número que se obtiene multiplicando otro por un entero', correct:false},
+        {t:'Un número que divide exactamente a otro, sin dejar resto', correct:true},
+        {t:'Un número que solo tiene un divisor', correct:false}
+      ],
+      why:'Divisor = la división es exacta (resto 0).'
+    },
+    {
+      type:'tf',
+      q:'Verdadero o falso: "Todo número tiene infinitos divisores."',
+      correct:false,
+      why:'Falso. Los divisores de un número son siempre una cantidad finita (como mucho, hasta el propio número). Los infinitos son los múltiplos.'
+    },
+    {
+      type:'tf',
+      q:'Verdadero o falso: "El número 2 es el único número primo que además es par."',
+      correct:true,
+      why:'Verdadero. 2 tiene exactamente dos divisores (1 y 2) y además es par. Cualquier otro número par tiene a 2 como divisor extra, así que ya no puede ser primo.'
+    }
+  ],
+  aplicacion: [
+    {
+      type:'fill',
+      q:'Escribí los primeros 5 múltiplos de 7 (separados por coma):',
+      check:(val)=>{
+        const nums = val.split(',').map(s=>parseInt(s.trim(),10));
+        const expected = [7,14,21,28,35];
+        return nums.length===5 && expected.every((v,i)=>v===nums[i]);
+      },
+      why:'Los primeros 5 múltiplos de 7 son 7, 14, 21, 28, 35 (7×1, 7×2, 7×3, 7×4, 7×5).'
+    },
+    {
+      type:'fill',
+      q:'Escribí todos los divisores de 18 (separados por coma, de menor a mayor):',
+      check:(val)=>{
+        const nums = val.split(',').map(s=>parseInt(s.trim(),10)).sort((a,b)=>a-b);
+        const expected = [1,2,3,6,9,18];
+        return nums.length===expected.length && expected.every((v,i)=>v===nums[i]);
+      },
+      why:'Los divisores de 18 son: 1, 2, 3, 6, 9 y 18.'
+    },
+    {
+      type:'mc',
+      q:'¿29 es primo o compuesto?',
+      opts:[
+        {t:'Primo (solo se divide por 1 y por 29)', correct:true},
+        {t:'Compuesto (tiene más divisores)', correct:false}
+      ],
+      why:'29 no es divisible por 2, 3, 5 (los únicos primos menores que su raíz cuadrada que hace falta probar). Por lo tanto es primo.'
+    },
+    {
+      type:'mc',
+      q:'Usando los criterios de divisibilidad: ¿el número 4 215 es divisible por 3?',
+      opts:[
+        {t:'Sí, porque 4+2+1+5 = 12, que es múltiplo de 3', correct:true},
+        {t:'No, porque termina en 5', correct:false}
+      ],
+      why:'La terminación en 5 importa para el criterio de divisibilidad por 5, no por 3. Para el 3 hay que sumar los dígitos: 4+2+1+5=12, que sí es múltiplo de 3.'
+    }
+  ],
+  transferencia: [
+    {
+      type:'mc',
+      q:'Una colectividad organiza un evento con 36 personas y quiere armar mesas con la misma cantidad de invitados en cada una, sin que sobre nadie. ¿Cuál de estas opciones NO es válida?',
+      opts:[
+        {t:'6 mesas de 6 personas', correct:false},
+        {t:'5 mesas de 7 personas (con 1 persona sobrante)', correct:true},
+        {t:'9 mesas de 4 personas', correct:false}
+      ],
+      why:'5×7=35, sobra 1 persona: 7 no es divisor de 36. En cambio 6 y 4 sí son divisores de 36.'
+    },
+    {
+      type:'mc',
+      q:'Un satélite manda una señal cada 4 minutos y otro cada 6 minutos. Si arrancan juntos en el minuto 0, ¿en qué minuto van a coincidir otra vez por primera vez?',
+      opts:[
+        {t:'Minuto 10 (4+6)', correct:false},
+        {t:'Minuto 12, porque es el primer múltiplo en común de 4 y 6', correct:true},
+        {t:'Minuto 24, porque es 4×6', correct:false}
+      ],
+      why:'Hay que buscar el primer múltiplo en común: múltiplos de 4 → 4,8,12,16... múltiplos de 6 → 6,12,18... El primero que coincide es 12.'
+    },
+    {
+      type:'fill',
+      q:'Pensá un número de 3 cifras que sea PAR, MÚLTIPLO DE 5 y COMPUESTO al mismo tiempo. Escribilo:',
+      check:(val)=>{
+        const n = parseInt(val.trim(),10);
+        if(isNaN(n) || n<100 || n>999) return false;
+        const isPar = n%2===0;
+        const isMult5 = n%5===0;
+        let divisorCount=0;
+        for(let i=1;i<=n;i++) if(n%i===0) divisorCount++;
+        const isCompuesto = divisorCount>2;
+        return isPar && isMult5 && isCompuesto;
+      },
+      why:'Hay muchas respuestas posibles. Ejemplo: 120 es par (termina en 0), múltiplo de 5 (termina en 0) y compuesto (tiene muchos divisores: 1,2,3,4,5,6...). Cualquier número que termine en 0 ya cumple par y múltiplo de 5 a la vez.'
+    }
+  ]
+};
+
+function renderBlock(blockName, items){
+  return items.map((item,i)=>{
+    const id = blockName+'_'+i;
+    let body = '';
+    if(item.type==='mc'){
+      body = `<div class="options">
+        ${item.opts.map((o,oi)=>`<button class="option" onclick="answerFinalMC('${id}',${oi})" id="${id}_o${oi}">${o.t}</button>`).join('')}
+      </div>`;
+    } else if(item.type==='tf'){
+      body = `<div class="options">
+        <button class="option" onclick="answerFinalTF('${id}', true)" id="${id}_oT">Verdadero</button>
+        <button class="option" onclick="answerFinalTF('${id}', false)" id="${id}_oF">Falso</button>
+      </div>`;
+    } else if(item.type==='fill'){
+      body = `<div style="display:flex; gap:10px; margin:12px 0; flex-wrap:wrap;">
+        <input type="text" class="fillblank" style="width:240px;" id="${id}_input" placeholder="escribí tu respuesta">
+        <button class="btn btn-ok" onclick="answerFinalFill('${id}')">Comprobar</button>
+      </div>`;
+    }
+    return `<div class="panel" style="margin-bottom:14px;" data-block="${blockName}" data-id="${id}">
+      <p style="font-weight:700; font-size:17px;">${item.q}</p>
+      ${body}
+      <div class="feedback" id="${id}_fb"></div>
+    </div>`;
+  }).join('');
+}
+
+function screen_s11(){
+  return `
+  <section class="screen" id="s11">
+    <div class="panel">
+      <p class="eyebrow">🏁 Informe final de misión</p>
+      <h2>Autoevaluación: comprensión, aplicación y transferencia</h2>
+      <p>Esta es la última parte del viaje. Tiene tres bloques cada vez más exigentes. Cada respuesta se corrige sola y explica el por qué — úsenlo para terminar de afianzar lo aprendido, no solo para "acertar".</p>
+    </div>
+
+    <h3 style="padding-left:6px;">Bloque 1 · Comprensión</h3>
+    ${renderBlock('comp', finalEval.comprension)}
+
+    <h3 style="padding-left:6px;">Bloque 2 · Aplicación</h3>
+    ${renderBlock('apl', finalEval.aplicacion)}
+
+    <h3 style="padding-left:6px;">Bloque 3 · Transferencia</h3>
+    ${renderBlock('trans', finalEval.transferencia)}
+
+    <div class="panel">
+      <h3 style="margin-top:0;">📊 Resultado de la misión</h3>
+      <div class="scorebox">
+        <div class="scorecard"><div class="num" id="scoreComp">0/4</div><div class="lab">Comprensión</div></div>
+        <div class="scorecard"><div class="num" id="scoreApl">0/4</div><div class="lab">Aplicación</div></div>
+        <div class="scorecard"><div class="num" id="scoreTrans">0/3</div><div class="lab">Transferencia</div></div>
+        <div class="scorecard"><div class="num" id="scoreTotal">0/11</div><div class="lab">Total</div></div>
+      </div>
+      <p id="finalMessage" style="text-align:center; font-weight:700;"></p>
+      <div class="nav-row">
+        <button class="btn btn-ghost" onclick="prev()">◂ Volver</button>
+        <button class="btn" onclick="goTo(0)">🔁 Reiniciar toda la misión</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+let finalAnswered = {};
+
+function updateFinalScore(){
+  const blocks = {comp:[0,0], apl:[0,0], trans:[0,0]};
+  Object.keys(finalAnswered).forEach(id=>{
+    const prefix = id.split('_')[0];
+    if(blocks[prefix]){
+      blocks[prefix][1]++;
+      if(finalAnswered[id]) blocks[prefix][0]++;
+    }
+  });
+  document.getElementById('scoreComp').textContent = `${blocks.comp[0]}/4`;
+  document.getElementById('scoreApl').textContent = `${blocks.apl[0]}/4`;
+  document.getElementById('scoreTrans').textContent = `${blocks.trans[0]}/3`;
+  const total = blocks.comp[0]+blocks.apl[0]+blocks.trans[0];
+  document.getElementById('scoreTotal').textContent = `${total}/11`;
+  const totalAnswered = Object.keys(finalAnswered).length;
+  if(totalAnswered === 11){
+    const msg = document.getElementById('finalMessage');
+    if(total>=9){ msg.style.color='var(--ok)'; msg.textContent = '🚀 ¡Misión cumplida! Llegaron al planeta META con el tanque lleno.'; }
+    else if(total>=6){ msg.style.color='var(--fuel)'; msg.textContent = '🛰️ Llegaron, pero conviene repasar en grupo las preguntas que fallaron antes de seguir viaje.'; }
+    else { msg.style.color='var(--err)'; msg.textContent = '⚠️ Todavía hay combustible flojo: vuelvan a las estaciones de descubrimiento antes de la próxima clase.'; }
+  }
+}
+
+function answerFinalMC(id, oi){
+  if(finalAnswered[id]!==undefined) return;
+  const [prefix, idxStr] = id.split('_');
+  const idx = parseInt(idxStr,10);
+  const item = (prefix==='comp'?finalEval.comprension:prefix==='apl'?finalEval.aplicacion:finalEval.transferencia)[idx];
+  item.opts.forEach((o,i)=>{
+    const btn = document.getElementById(`${id}_o${i}`);
+    btn.classList.add('disabled');
+    if(i===oi) btn.classList.add(o.correct?'correct':'wrong');
+  });
+  const correct = item.opts[oi].correct;
+  finalAnswered[id] = correct;
+  const fb = document.getElementById(`${id}_fb`);
+  fb.classList.add('show', correct?'good':'bad');
+  fb.textContent = item.why;
+  updateFinalScore();
+}
+
+function answerFinalTF(id, val){
+  if(finalAnswered[id]!==undefined) return;
+  const [prefix, idxStr] = id.split('_');
+  const idx = parseInt(idxStr,10);
+  const item = (prefix==='comp'?finalEval.comprension:prefix==='apl'?finalEval.aplicacion:finalEval.transferencia)[idx];
+  const correct = (val === item.correct);
+  document.getElementById(`${id}_o${val?'T':'F'}`).classList.add('disabled', correct?'correct':'wrong');
+  document.getElementById(`${id}_o${val?'F':'T'}`).classList.add('disabled');
+  finalAnswered[id] = correct;
+  const fb = document.getElementById(`${id}_fb`);
+  fb.classList.add('show', correct?'good':'bad');
+  fb.textContent = item.why;
+  updateFinalScore();
+}
+
+function answerFinalFill(id){
+  if(finalAnswered[id]!==undefined) return;
+  const [prefix, idxStr] = id.split('_');
+  const idx = parseInt(idxStr,10);
+  const item = (prefix==='comp'?finalEval.comprension:prefix==='apl'?finalEval.aplicacion:finalEval.transferencia)[idx];
+  const val = document.getElementById(`${id}_input`).value;
+  const correct = item.check(val);
+  finalAnswered[id] = correct;
+  const fb = document.getElementById(`${id}_fb`);
+  fb.classList.add('show', correct?'good':'bad');
+  fb.textContent = item.why;
+  document.getElementById(`${id}_input`).disabled = true;
+  updateFinalScore();
+}
+
+/* ============================================================
+   INICIALIZACIÓN
+   ============================================================ */
+function buildScreens(){
+  const container = document.getElementById('screens');
+  container.innerHTML = [
+    screen_s0(), screen_s1(), screen_s2(), screen_s3(), screen_s4(),
+    screen_s5(), screen_s6(), screen_s7(), screen_s8(), screen_s9(),
+    screen_s10(), screen_s11()
+  ].join('');
+}
+
+window.addEventListener('DOMContentLoaded', ()=>{
+  buildScreens();
+  renderRoute();
+  goTo(0);
+  renderWordSearch();
+  renderNonogram();
+  renderMatchGame();
+});
+</script>
+</body>
+</html>
